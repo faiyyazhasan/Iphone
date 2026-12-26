@@ -1,0 +1,42 @@
+name: Build MedicineCare iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build iOS App Archive (Unsigned)
+        run: |
+          xcodebuild clean archive \
+            -project MedicineCare.xcodeproj \
+            -scheme MedicineCare \
+            -configuration Release \
+            -archivePath build/MedicineCare.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/MedicineCare.xcarchive/Products/Applications/MedicineCare.app build/Payload/
+          cd build && zip -r MedicineCare-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedicineCare-iOS-IPA
+          path: build/MedicineCare-unsigned.ipa
